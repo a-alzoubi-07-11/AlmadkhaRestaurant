@@ -61,6 +61,8 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:30px 16px 90px}
 <p style="display:flex;justify-content:space-between;font-weight:900;margin-top:8px"><span>الإجمالي · Total</span><span id="total" dir="ltr">0.000 KWD</span></p><p class="note">رسوم التوصيل حسب المنطقة وبيأكدها المطعم معك · Delivery fee confirmed by the restaurant</p>
 <label for="otype">طريقة الاستلام · Order type</label><select id="otype"><option value="delivery">توصيل · Delivery</option><option value="pickup">استلام من المطعم · Pickup</option></select>
 <div class="row"><div><label for="oname">الاسم · Name</label><input id="oname" autocomplete="name" maxlength="80"></div><div><label for="ophone">الهاتف · Phone</label><input id="ophone" type="tel" inputmode="tel" autocomplete="tel" placeholder="8 أرقام"></div></div>
+<label for="oemail">إيميلك (اختياري) — حتى يوصلك تأكيد الطلب · Email (optional)</label><input id="oemail" type="email" autocomplete="email" maxlength="120" dir="ltr">
+<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="oremember" checked style="width:auto">احفظ بياناتي وعنواني للطلب الجاي · Remember my details</label>
 <div id="addr"><div class="row"><div><label for="oarea">المنطقة · Area</label><input id="oarea" value="الجهراء"></div><div><label for="oblock">القطعة · Block</label><input id="oblock"></div></div>
 <div class="row"><div><label for="ostreet">الشارع · Street</label><input id="ostreet"></div><div><label for="ohouse">المنزل / المبنى · House</label><input id="ohouse"></div></div>
 <button type="button" class="big" id="locate">📍 حدّد موقعي على الخريطة · Share my location</button><p class="note" id="locst"></p></div>
@@ -69,7 +71,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:30px 16px 90px}
 <button type="button" class="big" id="send">إرسال الطلب · Send order</button><p id="msg"></p></section><footer>الأسعار بالدينار الكويتي · Prices in KWD<br>© مطعم المضخة الحديثة</footer>
 <a class="float" href="https://wa.me/96592290181?text=مرحبا،%20بدي%20اطلب" aria-label="واتساب"><svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 2-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg> اطلب الحين على واتساب</a><button id="cartbar" type="button"></button>
 <script>
-(()=>{const ORDER_EMAIL='';const WA='96592290181';
+(()=>{const ORDER_EMAIL='almadkharestaurant@gmail.com';const WA='96592290181';
 const $=id=>document.getElementById(id);const cart=new Map();let geo='';
 const money=f=>(f/1000).toFixed(3)+' KWD';
 document.querySelectorAll('.it').forEach((it,i)=>{const ar=it.querySelector('b').textContent,en=it.querySelector('span').textContent,pr=it.querySelector('.pr');
@@ -91,12 +93,16 @@ $('send').onclick=()=>{const rows=[...cart.values()];if(!rows.length)return fail
  let phone=$('ophone').value.replace(/[\s()+-]/g,'').replace(/^(00)?965/,'');if(!/^\d{8}$/.test(phone))return fail('اكتب رقم هاتف من 8 أرقام · Enter an 8-digit phone');
  const del=$('otype').value==='delivery';const a={area:$('oarea').value.trim(),block:$('oblock').value.trim(),street:$('ostreet').value.trim(),house:$('ohouse').value.trim()};
  if(del&&!geo&&(!a.area||!a.block||!a.street||!a.house))return fail('أكمل العنوان أو اضغط "حدّد موقعي" · Complete the address or share your location');
+ const cust=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($('oemail').value.trim())?$('oemail').value.trim():'';
+ try{if($('oremember').checked)localStorage.setItem('madkha-customer',JSON.stringify(Object.fromEntries(SAVE.map(k=>[k,$(k).value.trim()]))));else localStorage.removeItem('madkha-customer');}catch(e){}
  const total=$('total').textContent,items=rows.map(c=>c.qty+' × '+c.ar+' ('+c.en+') · '+money(c.qty*c.price));
  const address=del?[a.area,a.block&&'قطعة '+a.block,a.street&&'شارع '+a.street,a.house&&'منزل '+a.house].filter(Boolean).join('، '):'استلام من المطعم';
  const text=['طلب جديد — مطعم المضخة الحديثة',...items,'الإجمالي: '+total+' (بدون التوصيل)','الاسم: '+name,'الهاتف: '+phone,del?'توصيل: '+address:'استلام من المطعم',geo&&del?'الموقع: https://maps.google.com/?q='+geo:'','الدفع: '+$('opay').value,$('onotes').value.trim()&&'ملاحظات: '+$('onotes').value.trim()].filter(Boolean).join('\n');
  window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(text),'_blank','noopener');
  if(window.gtag)gtag('event','conversion',{'send_to':'AW-18440806614/_YwJCPjvzrEdENbBodlE','value':1.0,'currency':'EUR'});
- if(ORDER_EMAIL)fetch('https://formsubmit.co/ajax/'+encodeURIComponent(ORDER_EMAIL),{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({_subject:'طلب جديد — مطعم المضخة الحديثة ('+name+')',_template:'box',_captcha:'false','الاسم':name,'الهاتف':phone,'الاستلام':del?'توصيل':'استلام','العنوان':address,'الموقع':geo?'https://maps.google.com/?q='+geo:'—','الطلب':items.join('\n'),'الإجمالي':total,'الدفع':$('opay').value,'ملاحظات':$('onotes').value.trim()||'—'})}).catch(()=>{});
+ if(ORDER_EMAIL)fetch('https://formsubmit.co/ajax/'+encodeURIComponent(ORDER_EMAIL),{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({_subject:'طلب جديد — مطعم المضخة الحديثة ('+name+')',_template:'box',_captcha:'false',...(cust?{email:cust,_replyto:cust,_autoresponse:'شكراً لطلبك من مطعم المضخة الحديثة 🌹 استلمنا طلبك، وخلال 10 دقائق رح يتم تأكيده أو رفضه ونتواصل معك. للاستفسار: واتساب 92290181 أو 24553441. — Thank you! We received your order; it will be confirmed or declined within 10 minutes.'}:{}),'الاسم':name,'الهاتف':phone,'الاستلام':del?'توصيل':'استلام','العنوان':address,'الموقع':geo?'https://maps.google.com/?q='+geo:'—','الطلب':items.join('\n'),'الإجمالي':total,'الدفع':$('opay').value,'ملاحظات':$('onotes').value.trim()||'—'})}).catch(()=>{});
  $('msg').className='';$('msg').textContent='✅ انفتحت محادثة واتساب، اضغط إرسال فيها حتى يوصل طلبك للمطعم. · WhatsApp opened — tap Send to place your order.';};
+const SAVE=['oname','ophone','oemail','oarea','oblock','ostreet','ohouse'];
+try{const sv=JSON.parse(localStorage.getItem('madkha-customer')||'null');if(sv)SAVE.forEach(k=>{if(sv[k])$(k).value=sv[k];});}catch(e){}
 render();})();
 </script></body></html>
