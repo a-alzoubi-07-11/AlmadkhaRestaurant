@@ -89,6 +89,23 @@ $('locate').onclick=()=>{if(!navigator.geolocation){$('locst').textContent='جه
  ()=>{$('locst').textContent='ما قدرنا نحدد موقعك. اسمح للمتصفح بالوصول للموقع أو اكتب العنوان بالتفصيل.';},{enableHighAccuracy:true,timeout:15000});};
 function fail(t){$('msg').className='err';$('msg').textContent=t;return null;}
 const newRef=()=>'M-'+Date.now().toString(36).slice(-5).toUpperCase();let REF=newRef();
+const POS='https://ptcuarsdouzkwphkfahf.supabase.co/functions/v1/pos-channels',SITE='madkha-website-v1';
+const norm=t=>String(t||'').replace(/[\u064B-\u0652\u0640\s]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+let catalog=null;
+fetch(POS+'?site_key='+SITE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'menu',site_key:SITE})}).then(r=>r.ok?r.json():null).then(d=>{
+ if(!d||!Array.isArray(d.items))return;catalog=new Map();
+ for(const v of d.items)if(v.available===true&&typeof v.catalog_key==='string'){catalog.set(norm(v.name),v.catalog_key);if(v.variant)catalog.set(norm(v.name+v.variant),v.catalog_key);}
+}).catch(()=>{});
+async function toPOS(o){
+ if(!catalog||!catalog.size)return null;
+ const keys=o.rows.map(c=>catalog.get(norm(c.ar)));if(keys.some(k=>!k))return null;
+ if(o.del&&(!o.a.area||!o.a.block||!o.a.street||!o.a.house))return null;
+ try{const r=await fetch(POS+'?site_key='+SITE,{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),body:JSON.stringify({action:'website_order',site_key:SITE,order:{
+  request_id:crypto.randomUUID(),name:o.name,phone:'+965'+o.phone,order_type:o.del?'delivery':'takeaway',
+  address:{governorate:'الجهراء',...o.a},notes:[o.notes,o.del&&geo?'موقع التوصيل: https://maps.google.com/?q='+geo:''].filter(Boolean).join('\n'),
+  preferred_payment:/كي نت/.test($('opay').value)?'knet':'cash',items:o.rows.map((c,i)=>({catalog_key:keys[i],qty:c.qty,notes:''}))}})});
+  const j=await r.json().catch(()=>({}));return r.ok&&j.received?j:null;}catch(e){return null;}
+}
 let busy=false;function build(){const rows=[...cart.values()];if(!rows.length)return fail('اختر أصناف طلبك أولاً · Add items first');
  const name=$('oname').value.trim();if(name.length<2)return fail('اكتب اسمك · Enter your name');
  let phone=$('ophone').value.replace(/[\s()+-]/g,'').replace(/^(00)?965/,'');if(!/^\d{8}$/.test(phone))return fail('اكتب رقم هاتف من 8 أرقام · Enter an 8-digit phone');
@@ -99,10 +116,10 @@ let busy=false;function build(){const rows=[...cart.values()];if(!rows.length)re
  const total=$('total').textContent,items=rows.map(c=>c.qty+' × '+c.ar+' ('+c.en+') · '+money(c.qty*c.price));
  const address=del?[a.area,a.block&&'قطعة '+a.block,a.street&&'شارع '+a.street,a.house&&'منزل '+a.house].filter(Boolean).join('، '):'استلام من المطعم';
  const text=['طلب جديد — مطعم المضخة الحديثة · رقم '+REF,...items,'الإجمالي: '+total+' (بدون التوصيل)','الاسم: '+name,'الهاتف: '+phone,del?'توصيل: '+address:'استلام من المطعم',geo&&del?'الموقع: https://maps.google.com/?q='+geo:'','الدفع: '+$('opay').value,$('onotes').value.trim()&&'ملاحظات: '+$('onotes').value.trim()].filter(Boolean).join('\n');
-return {text,mail:()=>fetch('https://formsubmit.co/ajax/'+encodeURIComponent(ORDER_EMAIL),{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({_subject:'طلب جديد — مطعم المضخة الحديثة ('+name+')',_template:'box',_captcha:'false',...(cust?{email:cust,_replyto:cust,_autoresponse:'شكراً لطلبك من مطعم المضخة الحديثة 🌹 استلمنا طلبك، وخلال 10 دقائق رح يتم تأكيده أو رفضه ونتواصل معك. للاستفسار: واتساب 92290181 أو 24553441. — Thank you! We received your order; it will be confirmed or declined within 10 minutes.'}:{}),'الاسم':name,'الهاتف':phone,'الاستلام':del?'توصيل':'استلام','العنوان':address,'الموقع':geo?'https://maps.google.com/?q='+geo:'—','الطلب':items.join('\n'),'الإجمالي':total,'الدفع':$('opay').value,'ملاحظات':$('onotes').value.trim()||'—','رقم الطلب':REF})}).then(r=>r.ok,()=>false),total};}
+return {text,rows,name,phone,del,a,notes:$('onotes').value.trim(),mail:(pos)=>fetch('https://formsubmit.co/ajax/'+encodeURIComponent(ORDER_EMAIL),{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({_subject:'طلب جديد — مطعم المضخة الحديثة ('+name+')',_template:'box',_captcha:'false',...(cust?{email:cust,_replyto:cust,_autoresponse:'شكراً لطلبك من مطعم المضخة الحديثة 🌹 استلمنا طلبك، وخلال 10 دقائق رح يتم تأكيده أو رفضه ونتواصل معك. للاستفسار: واتساب 92290181 أو 24553441. — Thank you! We received your order; it will be confirmed or declined within 10 minutes.'}:{}),'الاسم':name,'الهاتف':phone,'الاستلام':del?'توصيل':'استلام','العنوان':address,'الموقع':geo?'https://maps.google.com/?q='+geo:'—','الطلب':items.join('\n'),'الإجمالي':total,'الدفع':$('opay').value,'ملاحظات':$('onotes').value.trim()||'—','رقم الطلب':REF,'الكاشير':pos?'✅ وصل على الكاشير':'⚠️ لم يصل للكاشير — أدخله يدوياً'})}).then(r=>r.ok,()=>false),total};}
 const conv=()=>{if(window.gtag)gtag('event','conversion',{'send_to':'AW-18440806614/_YwJCPjvzrEdENbBodlE','value':1.0,'currency':'EUR'});};
 $('send').onclick=async()=>{if(busy)return;const o=build();if(!o)return;busy=true;$('send').disabled=true;$('msg').className='';$('msg').textContent='جارٍ إرسال طلبك… · Sending…';
- const ok=await o.mail();busy=false;$('send').disabled=false;
+ const pos=await toPOS(o);const ok=(await o.mail(!!pos))||!!pos;busy=false;$('send').disabled=false;
  if(!ok)return fail('تعذر إرسال الطلب، تحقق من الإنترنت وحاول مجدداً أو اطلب عبر واتساب. · Could not send, please retry or use WhatsApp.');
  conv();cart.clear();render();$('msg').className='';$('msg').textContent='✅ تم استلام طلبك! رقم الطلب: '+REF+' · الإجمالي: '+o.total+'. خلال 10 دقائق يتم تأكيد طلبك ونتواصل معك على رقمك. · Order received! It will be confirmed within 10 minutes.';REF=newRef();};
 $('wabtn').onclick=()=>{const o=build();if(!o)return;window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(o.text),'_blank','noopener');conv();$('msg').className='';$('msg').textContent='انفتح واتساب، اضغط إرسال هناك. · WhatsApp opened — tap Send there.';};
